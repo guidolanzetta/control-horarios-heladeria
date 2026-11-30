@@ -1540,6 +1540,8 @@ function excelTime(str) {
 
 const LATE_NOTICE = 'ESTÁS LLEGANDO TARDE';
 const ABSENT_NOTICE = 'FALTÓ';
+// En minutos: cuándo una fichada parece un error y se marca la salida en amarillo
+const ODD_SHIFT = { shortest: 60, longest: 12 * 60, fromSchedule: 120 };
 const CONTROL_SHEET = 'Solo para mí';
 
 const XL_BORDER_LINE = { style: 'thin', color: { argb: 'FFBBBBBB' } };
@@ -1602,7 +1604,7 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   const MONEY = '"$" #,##0.00';
   const HOURS = '0.00';
 
-  const HEAD = 16;
+  const HEAD = 18;
   const FIRST = HEAD + 1;
   const LAST = FIRST + days.length - 1;
   const range = col => `${col}${FIRST}:${col}${LAST}`;
@@ -1685,23 +1687,25 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   box('G11:H11', null, total);
   box('I11:J11', { formula: 'IF(ISNUMBER($C$5),SUM(I8:I10),"")', result: '' }, { ...total, ...money });
   // lo que ya se le transfirió se completa a mano
-  box('A12:H12', 'Adelanto');
-  box('I12:J12', null, { fill: xlFill('FFFFF9DB'), ...money });
-  box('A13:H13', 'A TRANSFERIR', darkBox(15, { vertical: 'middle', horizontal: 'left', indent: 1 }));
-  box('I13:J13', { formula: 'IF(ISNUMBER(I11),I11-N(I12),"")', result: '' },
+  [12, 13, 14].forEach((row, i) => {
+    box(`A${row}:H${row}`, `Adelanto ${i + 1}`);
+    box(`I${row}:J${row}`, null, { fill: xlFill('FFFFF9DB'), ...money });
+  });
+  box('A15:H15', 'A TRANSFERIR', darkBox(15, { vertical: 'middle', horizontal: 'left', indent: 1 }));
+  box('I15:J15', { formula: 'IF(ISNUMBER(I11),I11-SUM(I12:I14),"")', result: '' },
     { numFmt: MONEY, ...darkBox(15, right) });
-  box('A14:D14', 'Días con falta', label);
-  box('E14:F14', { formula: `COUNTIF(${range('I')},"SI")`, result: 0 },
+  box('A16:D16', 'Días con falta', label);
+  box('E16:F16', { formula: `COUNTIF(${range('I')},"SI")`, result: 0 },
     { alignment: center, font: { bold: true } });
 
   // ----- Detalle -----
-  box('A15:J15', 'DETALLE DE ASISTENCIA', {
+  box('A17:J17', 'DETALLE DE ASISTENCIA', {
     font: { bold: true, size: 12, color: { argb: dark } },
     alignment: { vertical: 'bottom', horizontal: 'left' },
     border: { bottom: { style: 'medium', color: { argb: dark } } },
   });
   [[1, 34], [2, 22], [3, 8], [4, 20], [5, 20], [6, 8], [7, 18], [8, 18], [9, 18], [10, 18],
-    [11, 20], [12, 18], [13, 28], [14, 18], [15, 26]]
+    [11, 20], [12, 18], [13, 18], [14, 18], [15, 28], [16, 18], [17, 26]]
     .forEach(([n, height]) => { ws.getRow(n).height = height; });
 
   const headers = ['Fecha', 'Día', 'Hora de entrada', 'Hora de salida', 'Horas',
@@ -1817,10 +1821,30 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   const RED = ['FFFFC7CE', 'FF9C0006'];
   const AMBER = [YELLOW, 'FF7A5C00'];
   const ORANGE = ['FFFFD8A8', 'FF8A4B00'];
+  // lo que se escribe en Comentario manda sobre los demás colores
+  paint(range('J'), `TRIM($J${FIRST})="OK"`, 'FFC6EFCE', 'FF006100');
+  paint(range('J'), `ISNUMBER(SEARCH("ERROR FICHADA",$J${FIRST}))`, ...AMBER);
+
+  // Posible error de fichada: se pinta la hora de salida. Con OK en Comentario se quita.
+  const reviewed = n => `TRIM($J${n})<>"OK"`;
+  // duró menos de 1 hora o más de 12
+  const minutes = n => `ROUND(MOD($D${n}-$C${n},1)*1440,0)`;
+  paint(range('D'), `AND($C${FIRST}<>"",$D${FIRST}<>"",${reviewed(FIRST)},`
+    + `OR(${minutes(FIRST)}<${ODD_SHIFT.shortest},${minutes(FIRST)}>${ODD_SHIFT.longest}))`, ...AMBER);
+  // o la salida quedó lejos de la hora que le tocaba
+  rows.forEach((r, i) => {
+    const n = FIRST + i;
+    if (r.expectedOut) {
+      paint(`D${n}`, `AND($C${n}<>"",$D${n}<>"",${reviewed(n)},`
+        + `ABS(${diffFormula(`$D${n}`, r.expectedOut)})>${ODD_SHIFT.fromSchedule})`, ...AMBER);
+    }
+  });
+
   paint(all, `$I${FIRST}="SI"`, ...RED);                              // falta: toda la fila
   // marca olvidada: queda en amarillo la celda vacía hasta completarla o cargar las horas
   [['C', 'D'], ['D', 'C']].forEach(([empty, other]) => paint(range(empty),
-    `AND($${empty}${FIRST}="",$${other}${FIRST}<>"",$A${FIRST}<TODAY(),$E${FIRST}="",$I${FIRST}<>"SI")`, ...AMBER));
+    `AND($${empty}${FIRST}="",$${other}${FIRST}<>"",$A${FIRST}<TODAY(),$E${FIRST}="",$I${FIRST}<>"SI",${reviewed(FIRST)})`,
+    ...AMBER));
   paint(range('J'), `ISNUMBER(SEARCH("TARDE",$J${FIRST}))`, ...RED);  // llegó tarde
   paint(all, `$F${FIRST}="SI"`, 'FFCFE2FF', 'FF0B3D91');              // feriado: azul
   paint(`G${FIRST}:H${LAST}`, `N($H${FIRST})>0`, ...ORANGE);          // hora extra
