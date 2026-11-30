@@ -218,6 +218,33 @@
 
   .loading-note, .error-note { text-align: center; color: var(--ink-soft); font-size: 13px; padding: 20px 10px; }
   .error-note { color: var(--berry); font-weight: 700; }
+
+  table.log-table tr.absent td { background: rgba(214, 48, 49, .16); color: var(--berry-dark); font-weight: 700; }
+  table.log-table tr.holiday td { background: rgba(52, 110, 220, .16); }
+  table.log-table tr.extra td { background: rgba(230, 140, 20, .18); }
+  body.dark table.log-table tr.absent td { color: var(--berry); }
+
+  nav.tabs button { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+  .today-shift { font-size: 11px; color: var(--ink-soft); margin: -8px 0 12px; }
+  .late-note { font-size: 12px; font-weight: 700; color: var(--berry); margin: -6px 0 12px; }
+  .log-late { font-size: 11px; font-weight: 700; color: var(--berry); margin-right: 8px; white-space: nowrap; }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 50; align-items: center; justify-content: center; padding: 20px; }
+  .modal.open { display: flex; }
+  .modal-box { background: var(--paper); border: 3px solid var(--berry); border-radius: var(--radius); padding: 24px 20px; max-width: 340px; width: 100%; text-align: center; }
+  .modal-box .icon { font-size: 52px; line-height: 1; }
+  .modal-box h3 { font-family: Georgia, 'Times New Roman', serif; font-size: 22px; color: var(--berry); margin: 10px 0 8px; }
+  .modal-box p { margin: 0 0 18px; font-size: 14px; }
+  .day-row { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .day-row label { display: flex; align-items: center; gap: 6px; flex: 1; font-weight: 700; min-width: 0; }
+  .day-row input[type="time"] { width: 100px; padding: 6px; }
+  .day-row input:disabled { opacity: .35; }
+  input[type="date"], input[type="number"] {
+    font-family: 'SF Mono', 'Courier New', monospace; font-weight: 700; font-size: 14px;
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--cream); color: var(--ink);
+  }
+  input[type="number"] { width: 80px; }
+  .save-msg { text-align: center; font-size: 13px; font-weight: 700; color: var(--mint); min-height: 18px; margin-top: 10px; }
+  .save-msg.error { color: var(--berry); }
 </style>
 </head>
 <body>
@@ -230,6 +257,8 @@
   <nav class="tabs">
     <button id="tab-fichar" class="active" onclick="switchView('fichar')">Fichar</button>
     <button id="tab-resumen" onclick="switchView('resumen')">Resumen</button>
+    <button id="tab-recibo" onclick="switchView('recibo')">Recibo</button>
+    <button id="tab-horarios" onclick="switchView('horarios')">Horarios</button>
   </nav>
 </header>
 
@@ -245,21 +274,22 @@
     </div>
   </section>
 
+  <!-- PIN (protege Resumen, Recibo y Horarios) -->
+  <div class="ticket" id="pin-gate" style="display:none; text-align:center;">
+    <h3 style="margin-top:0;">🔒 Sección protegida</h3>
+    <div class="sub">Ingresá el PIN para continuar</div>
+    <input type="password" id="pin-input" inputmode="numeric" autocomplete="off"
+           placeholder="PIN" class="pin-input">
+    <button class="btn-primary" onclick="checkPin()">Desbloquear</button>
+    <div id="pin-error" style="display:none; color: var(--berry); font-weight:700; font-size:12.5px; margin-top:10px;">
+      PIN incorrecto.
+    </div>
+  </div>
+
   <!-- RESUMEN -->
   <section id="view-resumen" class="view">
 
-    <div class="ticket" id="pin-gate" style="text-align:center;">
-      <h3 style="margin-top:0;">🔒 Resumen protegido</h3>
-      <div class="sub">Ingresá el PIN para ver el resumen</div>
-      <input type="password" id="pin-input" inputmode="numeric" autocomplete="off"
-             placeholder="PIN" class="pin-input">
-      <button class="btn-primary" onclick="checkPin()">Desbloquear</button>
-      <div id="pin-error" style="display:none; color: var(--berry); font-weight:700; font-size:12.5px; margin-top:10px;">
-        PIN incorrecto.
-      </div>
-    </div>
-
-    <div id="resumen-area" style="display:none;">
+    <div id="resumen-area">
       <div class="ticket">
         <div class="ticket-row">
           <label>Mes</label>
@@ -304,6 +334,87 @@
       </div>
     </div>
   </section>
+
+  <!-- RECIBO -->
+  <section id="view-recibo" class="view">
+    <div class="ticket">
+      <div class="ticket-row">
+        <label>Mes</label>
+        <input type="month" id="recibo-month">
+      </div>
+      <div class="ticket-row" style="margin-bottom: 0;">
+        <label>Persona</label>
+        <select id="recibo-person" class="filter-select">
+          <option value="">Elegí una persona</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="recibo-all-btn" onclick="exportAllRecibos()">Descargar todos los recibos</button>
+
+    <div id="recibo-note" class="loading-note">Elegí una persona para ver su recibo.</div>
+
+    <div id="recibo-content" style="display:none;">
+      <div class="summary-card">
+        <h3>Recibo de Sueldo</h3>
+        <div class="sub">El valor hora se completa en el Excel. Ahí también podés corregir las marcas que falten.</div>
+        <div class="log-table-wrap">
+          <table class="log-table" id="recibo-table"></table>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="recibo-btn" onclick="exportRecibo()">Descargar Recibo de Sueldo</button>
+    </div>
+  </section>
+
+  <!-- HORARIOS -->
+  <section id="view-horarios" class="view">
+    <div class="ticket">
+      <div class="ticket-row">
+        <label>Persona</label>
+        <select id="schedule-person" class="filter-select"></select>
+      </div>
+      <div class="ticket-row">
+        <label>Llegada tarde: más de (min)</label>
+        <input type="number" id="schedule-tolerance" min="0" max="120" step="1" inputmode="numeric">
+      </div>
+      <div class="ticket-row" style="margin-bottom: 0;">
+        <label>Hora extra: sale más de (min) después</label>
+        <input type="number" id="schedule-extra" min="0" max="120" step="1" inputmode="numeric">
+      </div>
+    </div>
+
+    <div id="schedule-note" class="loading-note">Cargando...</div>
+
+    <div id="schedule-content" style="display:none;">
+      <div class="summary-card">
+        <h3>Horario semanal</h3>
+        <div class="sub" id="schedule-since"></div>
+        <div id="schedule-days"></div>
+        <div class="vs-prev" id="schedule-total" style="border-top:none;"></div>
+      </div>
+
+      <div class="ticket">
+        <div class="ticket-row" style="margin-bottom: 0;">
+          <label>Rige desde</label>
+          <input type="date" id="schedule-from">
+        </div>
+      </div>
+
+      <button class="btn-primary" id="schedule-save" onclick="saveSchedule()">Guardar horario</button>
+      <div class="save-msg" id="schedule-msg"></div>
+    </div>
+  </section>
+
+  <!-- AVISO DE LLEGADA TARDE -->
+  <div class="modal" id="late-modal" role="alertdialog" aria-labelledby="late-title">
+    <div class="modal-box">
+      <div class="icon">⏰</div>
+      <h3 id="late-title">Estás llegando tarde</h3>
+      <p id="late-text"></p>
+      <button class="btn-primary" onclick="closeLateModal()">Entendido</button>
+    </div>
+  </div>
 
 </main>
 
@@ -371,23 +482,27 @@ function formatHM(mins) {
 const RESUMEN_PIN = "40729349";
 let resumenUnlocked = false;
 
+let currentView = 'fichar';
+
 function switchView(name) {
-  ['fichar', 'resumen'].forEach(v => {
-    document.getElementById(`view-${v}`).classList.toggle('active', v === name);
+  currentView = name;
+  const locked = name !== 'fichar' && !resumenUnlocked;
+  ['fichar', 'resumen', 'recibo', 'horarios'].forEach(v => {
+    document.getElementById(`view-${v}`).classList.toggle('active', v === name && !locked);
     document.getElementById(`tab-${v}`).classList.toggle('active', v === name);
   });
-  if (name === 'resumen') {
-    if (resumenUnlocked) {
-      loadSummary();
-    } else {
-      showPinGate();
-    }
+  if (locked) {
+    showPinGate();
+    return;
   }
+  document.getElementById('pin-gate').style.display = 'none';
+  if (name === 'resumen') loadSummary();
+  if (name === 'recibo') loadRecibo();
+  if (name === 'horarios') loadHorarios();
 }
 
 function showPinGate() {
   document.getElementById('pin-gate').style.display = 'block';
-  document.getElementById('resumen-area').style.display = 'none';
   const input = document.getElementById('pin-input');
   input.value = '';
   document.getElementById('pin-error').style.display = 'none';
@@ -398,9 +513,7 @@ function checkPin() {
   const input = document.getElementById('pin-input');
   if (input.value === RESUMEN_PIN) {
     resumenUnlocked = true;
-    document.getElementById('pin-gate').style.display = 'none';
-    document.getElementById('resumen-area').style.display = 'block';
-    loadSummary();
+    switchView(currentView);
   } else {
     document.getElementById('pin-error').style.display = 'block';
     input.value = '';
@@ -564,6 +677,261 @@ async function saveMonthData(monthStr, data) {
   await withTimeout(storageSet(`${KEY_PREFIX}${monthStr}`, data), 8000);
 }
 
+// ================= HORARIOS =================
+// Se editan desde la pestaña "Horarios" y se guardan en la base compartida.
+// Lo de acá abajo es el punto de partida, que vale mientras no se guarde un cambio.
+// Número de día: 0=domingo, 1=lunes ... 6=sábado.
+// "00:00" es la medianoche; si la salida es menor que la entrada, termina al día siguiente.
+const INITIAL_SCHEDULES = {
+  "Nico": {
+    1: ["17:00", "00:00"], 2: ["16:00", "00:00"], 3: ["16:00", "00:00"],
+    5: ["20:00", "01:00"], 6: ["18:00", "01:00"], 0: ["17:00", "00:00"],
+  },
+  "Maxi": {
+    1: ["12:00", "17:00"], 4: ["12:00", "17:00"], 2: ["12:00", "16:00"],
+    5: ["11:00", "17:00"], 0: ["11:00", "17:00"], 6: ["11:00", "18:00"],
+  },
+  "Jian": {
+    3: ["12:00", "16:00"], 4: ["17:00", "00:00"], 0: ["20:00", "00:00"],
+  },
+  "Joaco": {
+    5: ["17:00", "01:00"], 6: ["20:00", "01:00"],
+  },
+};
+const SCHEDULES_KEY = 'heladeria:horarios';
+const SCHEDULES_CACHE = LOCAL_PREFIX + 'horarios';
+
+// Cada persona tiene una lista de horarios con la fecha desde la que rige cada uno,
+// así un cambio nuevo no altera los recibos de los meses anteriores.
+// { lateTolerance: minutos, extraAfter: minutos, people: { Mica: [ { from: 'AAAA-MM-DD', days: {...} } ] } }
+function normalizeSchedules(saved) {
+  const result = { lateTolerance: 10, extraAfter: 7, people: {} };
+  PEOPLE.forEach(p => {
+    result.people[p] = [{ from: '2000-01-01', days: INITIAL_SCHEDULES[p] || {} }];
+  });
+  if (saved && saved.people) {
+    Object.keys(saved.people).forEach(p => {
+      if (saved.people[p].length) result.people[p] = saved.people[p];
+    });
+  }
+  ['lateTolerance', 'extraAfter'].forEach(k => {
+    if (saved && Number.isFinite(saved[k])) result[k] = saved[k];
+  });
+  return JSON.parse(JSON.stringify(result));
+}
+
+function cachedSchedules() {
+  try { return JSON.parse(localStorage.getItem(SCHEDULES_CACHE)); } catch (e) { return null; }
+}
+let schedules = null;
+function currentSchedules() {
+  if (!schedules) schedules = normalizeSchedules(cachedSchedules());
+  return schedules;
+}
+function useSchedules(saved) {
+  schedules = normalizeSchedules(saved);
+  try { localStorage.setItem(SCHEDULES_CACHE, JSON.stringify(schedules)); } catch (e) {}
+}
+
+async function fetchSchedules() {
+  const { data, error } = await withTimeout(
+    sb.from('kv_store').select('value').eq('key', SCHEDULES_KEY).maybeSingle(), 5000);
+  if (error) throw error;
+  return data ? data.value : null;
+}
+// Trae los horarios de la base. Sin conexión se sigue con la última copia.
+async function refreshSchedules() {
+  try {
+    useSchedules(await fetchSchedules());
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function scheduleDays(person, dateStr) {
+  const versions = currentSchedules().people[person];
+  if (!versions || !versions.length) return null;
+  const valid = versions.filter(v => v.from <= dateStr);
+  return (valid.length ? valid[valid.length - 1] : versions[0]).days;
+}
+// ["HH:MM" entrada, "HH:MM" salida] de esa persona ese día, o null si no le toca
+function expectedShift(person, dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const days = scheduleDays(person, dateStr);
+  return (days && days[new Date(y, m - 1, d).getDay()]) || null;
+}
+
+function toMinutes(str) {
+  const [h, m] = str.split(':').map(Number);
+  return h * 60 + m;
+}
+// Minutos de atraso de una entrada. Devuelve 0 si está dentro de la tolerancia.
+function lateMinutes(person, dateStr, timeStr) {
+  const shift = expectedShift(person, dateStr);
+  if (!shift) return 0;
+  const diff = toMinutes(timeStr) - toMinutes(shift[0]);
+  return diff > currentSchedules().lateTolerance ? diff : 0;
+}
+function formatLate(mins) {
+  return mins < 60 ? `${mins} min` : formatHM(mins);
+}
+
+// Texto que va en la tarjeta de cada persona en la pestaña Fichar
+function scheduleNote(person, todaySessions, isIn) {
+  const today = todayStr();
+  const shift = expectedShift(person, today);
+  if (!shift) return '<div class="today-shift">Hoy sin horario asignado</div>';
+  let html = `<div class="today-shift">Hoy: ${shift[0]} a ${shift[1]}</div>`;
+  if (!todaySessions) return html;
+
+  const mine = todaySessions.filter(s => s.person === person).map(s => s.in).sort();
+  if (mine.length) {
+    const late = lateMinutes(person, today, mine[0]);
+    if (late) html += `<div class="late-note">⏰ Llegaste tarde: ${formatLate(late)}</div>`;
+  } else if (!isIn) {
+    const now = nowTimeStr();
+    const late = lateMinutes(person, today, now);
+    // se avisa mientras dura el turno
+    const stillOnShift = toMinutes(now) - toMinutes(shift[0]) < minutesBetween(shift[0], shift[1]);
+    if (late && stillOnShift) html += `<div class="late-note">⏰ Estás llegando tarde: ${formatLate(late)}</div>`;
+  }
+  return html;
+}
+
+function showLateModal({ person, late, start }) {
+  document.getElementById('late-text').textContent =
+    `${person}, entrabas a las ${start} y llegaste ${formatLate(late)} tarde. Tu entrada quedó registrada.`;
+  document.getElementById('late-modal').classList.add('open');
+}
+function closeLateModal() {
+  document.getElementById('late-modal').classList.remove('open');
+}
+
+// ----- Pestaña Horarios -----
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function initHorarios() {
+  const select = document.getElementById('schedule-person');
+  select.innerHTML = PEOPLE.map(p => `<option value="${p}">${p}</option>`).join('');
+  select.addEventListener('change', renderScheduleEditor);
+
+  const list = document.getElementById('schedule-days');
+  list.innerHTML = WEEK_ORDER.map(d => `
+    <div class="day-row" data-day="${d}">
+      <label><input type="checkbox"> ${WEEKDAYS[d]}</label>
+      <input type="time" class="start" aria-label="Entrada ${WEEKDAYS[d]}">
+      <span>a</span>
+      <input type="time" class="end" aria-label="Salida ${WEEKDAYS[d]}">
+    </div>`).join('');
+  list.addEventListener('change', updateScheduleRows);
+}
+
+async function loadHorarios() {
+  const note = document.getElementById('schedule-note');
+  const content = document.getElementById('schedule-content');
+  note.style.display = 'block';
+  note.textContent = 'Cargando...';
+  content.style.display = 'none';
+  if (!(await refreshSchedules())) {
+    note.textContent = 'No se pudieron leer los horarios. Revisá la conexión y volvé a entrar.';
+    return;
+  }
+  note.style.display = 'none';
+  content.style.display = 'block';
+  document.getElementById('schedule-tolerance').value = currentSchedules().lateTolerance;
+  document.getElementById('schedule-extra').value = currentSchedules().extraAfter;
+  renderScheduleEditor();
+}
+
+// Muestra el último horario cargado de la persona elegida
+function renderScheduleEditor() {
+  const person = document.getElementById('schedule-person').value;
+  const versions = currentSchedules().people[person];
+  const last = versions[versions.length - 1];
+  document.querySelectorAll('#schedule-days .day-row').forEach(row => {
+    const shift = last.days[row.dataset.day];
+    row.querySelector('input[type="checkbox"]').checked = !!shift;
+    row.querySelector('.start').value = shift ? shift[0] : '';
+    row.querySelector('.end').value = shift ? shift[1] : '';
+  });
+  const [y, m, d] = last.from.split('-');
+  // si todavía no tiene horario, conviene que el primero valga para todo el mes
+  const empty = versions.every(v => !Object.keys(v.days).length);
+  document.getElementById('schedule-since').textContent = empty
+    ? 'Todavía no tiene horario cargado'
+    : last.from === '2000-01-01' ? 'Horario inicial' : `Último cambio: rige desde el ${d}/${m}/${y}`;
+  document.getElementById('schedule-from').value = empty ? `${currentMonthStr()}-01` : todayStr();
+  document.getElementById('schedule-msg').textContent = '';
+  updateScheduleRows();
+}
+
+function updateScheduleRows() {
+  let total = 0;
+  document.querySelectorAll('#schedule-days .day-row').forEach(row => {
+    const works = row.querySelector('input[type="checkbox"]').checked;
+    const start = row.querySelector('.start');
+    const end = row.querySelector('.end');
+    start.disabled = end.disabled = !works;
+    if (works && start.value && end.value) total += minutesBetween(start.value, end.value);
+  });
+  document.getElementById('schedule-total').textContent = `Total por semana: ${formatHM(total)}`;
+}
+
+function showScheduleMsg(text, isError) {
+  const el = document.getElementById('schedule-msg');
+  el.textContent = text;
+  el.className = isError ? 'save-msg error' : 'save-msg';
+}
+
+async function saveSchedule() {
+  const person = document.getElementById('schedule-person').value;
+  const from = document.getElementById('schedule-from').value;
+  const lateTolerance = Number(document.getElementById('schedule-tolerance').value || 0);
+  const extraAfter = Number(document.getElementById('schedule-extra').value || 0);
+  if (!from) return showScheduleMsg('Elegí desde qué fecha rige.', true);
+  if ([lateTolerance, extraAfter].some(n => !Number.isInteger(n) || n < 0)) return showScheduleMsg('Los minutos tienen que ser un número de 0 en adelante.', true);
+
+  const days = {};
+  for (const row of document.querySelectorAll('#schedule-days .day-row')) {
+    if (!row.querySelector('input[type="checkbox"]').checked) continue;
+    const start = row.querySelector('.start').value;
+    const end = row.querySelector('.end').value;
+    if (!start || !end || start === end) {
+      return showScheduleMsg(`Revisá la entrada y salida del ${WEEKDAYS[row.dataset.day].toLowerCase()}.`, true);
+    }
+    days[row.dataset.day] = [start, end];
+  }
+
+  const btn = document.getElementById('schedule-save');
+  btn.disabled = true;
+  btn.textContent = 'Guardando...';
+  try {
+    // se parte de lo último guardado para no pisar cambios hechos en otro celular
+    const next = normalizeSchedules(await fetchSchedules());
+    const later = next.people[person].filter(v => v.from > from);
+    if (later.length && !confirm(
+      `${person} tiene un cambio de horario posterior a esa fecha. Si guardás, se reemplaza por este. ¿Seguir?`
+    )) return;
+    next.people[person] = next.people[person].filter(v => v.from < from).concat({ from, days });
+    next.lateTolerance = lateTolerance;
+    next.extraAfter = extraAfter;
+    const { error } = await withTimeout(sb.from('kv_store').upsert({ key: SCHEDULES_KEY, value: next }), 8000);
+    if (error) throw error;
+    useSchedules(next);
+    renderScheduleEditor();
+    showScheduleMsg(`Horario de ${person} guardado.`);
+    renderPeopleGrid();
+    renderTodayLog();
+  } catch (e) {
+    console.error('Error al guardar el horario:', e);
+    showScheduleMsg('No se pudo guardar (¿falló la conexión?). Probá de nuevo.', true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Guardar horario';
+  }
+}
+
 // ================= FICHAR =================
 async function buildStatusMap() {
   const today = todayStr();
@@ -604,6 +972,12 @@ async function renderPeopleGrid() {
     PEOPLE.forEach(p => statusMap[p] = { status: 'afuera', since: null, sinceDate: null });
   }
 
+  const today = todayStr();
+  let todaySessions = null;
+  try {
+    todaySessions = (await getMonthData(today.slice(0, 7), false))[today] || [];
+  } catch (e) { /* sin datos no se muestran avisos */ }
+
   grid.innerHTML = '';
   PEOPLE.forEach(person => {
     const info = statusMap[person] || { status: 'afuera', since: null, sinceDate: null };
@@ -620,6 +994,7 @@ async function renderPeopleGrid() {
         <span class="status-text">${isIn ? 'Adentro' : 'Afuera'}</span>
       </div>
       <div class="since-text">${sinceLabel}</div>
+      ${scheduleNote(person, todaySessions, isIn)}
       <button class="punch-btn ${isIn ? 'exit' : 'enter'}" onclick="togglePunch('${person}', this)">
         ${isIn ? 'Marcar salida' : 'Marcar entrada'}
       </button>
@@ -632,6 +1007,8 @@ async function togglePunch(person, btnEl) {
   btnEl.disabled = true;
   btnEl.textContent = 'Guardando...';
   try {
+    const schedulesReady = refreshSchedules();
+    let lateNotice = null;
     const today = todayStr();
     const yesterday = prevDateStr(today);
     const monthToday = today.slice(0, 7);
@@ -653,10 +1030,19 @@ async function togglePunch(person, btnEl) {
       await saveMonthData(openRef.monthStr, openRef.monthData);
     } else {
       if (!dataToday[today]) dataToday[today] = [];
-      dataToday[today].push({ person, in: nowTimeStr(), out: null });
+      // solo la primera entrada del dia se compara con el horario
+      const isFirst = !dataToday[today].some(s => s.person === person);
+      const time = nowTimeStr();
+      dataToday[today].push({ person, in: time, out: null });
       await saveMonthData(monthToday, dataToday);
+      if (isFirst) {
+        await schedulesReady;
+        const late = lateMinutes(person, today, time);
+        if (late > 0) lateNotice = { person, late, start: expectedShift(person, today)[0] };
+      }
     }
 
+    if (lateNotice) showLateModal(lateNotice);
     await renderPeopleGrid();
     await renderTodayLog();
   } catch (e) {
@@ -677,7 +1063,8 @@ async function renderTodayLog() {
     wrap.innerHTML = '<div class="empty-note">No se pudo cargar el registro de hoy.</div>';
     return;
   }
-  const sessions = data[today] || [];
+  // solo se muestran las personas de la lista
+  const sessions = (data[today] || []).filter(s => PEOPLE.includes(s.person));
   if (sessions.length === 0) {
     wrap.innerHTML = '<div class="empty-note">Todavía no hay marcas hoy.</div>';
     return;
@@ -685,7 +1072,10 @@ async function renderTodayLog() {
 
   const events = [];
   sessions.forEach(s => {
-    events.push({ time: s.in, person: s.person, type: 'in' });
+    const isFirst = sessions.filter(x => x.person === s.person)
+      .sort((a, b) => a.in.localeCompare(b.in))[0] === s;
+    const late = isFirst ? lateMinutes(s.person, today, s.in) : 0;
+    events.push({ time: s.in, person: s.person, type: 'in', late });
     if (s.out) events.push({ time: s.out, person: s.person, type: 'out' });
   });
   events.sort((a, b) => a.time.localeCompare(b.time));
@@ -694,6 +1084,7 @@ async function renderTodayLog() {
     <div class="log-row">
       <span class="log-time">${e.time}</span>
       <span class="log-person">${e.person}</span>
+      ${e.late ? `<span class="log-late">Tarde ${formatLate(e.late)}</span>` : ''}
       <span class="log-type ${e.type}">${e.type === 'in' ? 'Entrada' : 'Salida'}</span>
     </div>
   `).join('');
@@ -759,6 +1150,7 @@ function computeAggregates(data, activePeople, dayFilter, personFilter) {
     if (dayFilter && dateStr !== dayFilter) return;
     const sessions = data[dateStr] || [];
     sessions.forEach(s => {
+      if (!PEOPLE.includes(s.person)) return;
       if (personFilter && s.person !== personFilter) return;
       if (s.out) {
         const mins = minutesBetween(s.in, s.out);
@@ -974,6 +1366,597 @@ async function exportExcel() {
   }
 }
 
+// ================= RECIBO DE SUELDO =================
+// Feriados nacionales (se pagan x2). Los "días no laborables" turísticos no van acá.
+// Revisar y agregar los de cada año nuevo. En el Excel se puede marcar o desmarcar a mano.
+const FERIADOS = [
+  '2026-01-01', '2026-02-16', '2026-02-17', '2026-03-24', '2026-04-02', '2026-04-03',
+  '2026-05-01', '2026-05-25', '2026-06-15', '2026-06-20', '2026-07-09', '2026-08-17',
+  '2026-10-12', '2026-11-23', '2026-12-08', '2026-12-25',
+  '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-24', '2027-03-26', '2027-04-02',
+  '2027-05-01', '2027-05-25', '2027-06-20', '2027-07-09', '2027-12-08', '2027-12-25',
+  // 2027 trasladables: fechas probables, confirmar cuando salga el calendario oficial.
+  // Falta Soberanía (20/11/2027): todavía no está definido qué día se pasa.
+  '2027-06-21', '2027-08-16', '2027-10-11',
+];
+let reciboData = null; // { person, month, days }
+let reciboRequest = 0;
+
+// Una fila por cada día del mes. Si un día tiene dos turnos, ocupa dos filas.
+function buildReciboDays(data, month, person) {
+  const [y, m] = month.split('-').map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const days = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${month}-${pad2(d)}`;
+    const weekday = new Date(y, m - 1, d).getDay();
+    const shift = expectedShift(person, dateStr);
+    const hasSchedule = Object.keys(scheduleDays(person, dateStr) || {}).length > 0;
+    const sessions = (data[dateStr] || [])
+      .filter(s => s.person === person)
+      .sort((a, b) => a.in.localeCompare(b.in));
+    (sessions.length ? sessions : [null]).forEach((s, i, list) => {
+      const isFirst = i === 0;
+      days.push({
+        year: y, month: m, day: d, dateStr, weekday,
+        in: s ? s.in : null,
+        out: s ? s.out : null,
+        holiday: FERIADOS.includes(dateStr),
+        // la llegada se compara en el primer turno del día y la salida en el último
+        expectedIn: shift && isFirst ? shift[0] : null,
+        expectedOut: shift && i === list.length - 1 ? shift[1] : null,
+        scheduled: !!shift && isFirst,
+        dayOff: !shift && isFirst && hasSchedule,
+      });
+    });
+  }
+  return days;
+}
+
+async function loadRecibo() {
+  const monthInput = document.getElementById('recibo-month');
+  const month = monthInput.value || currentMonthStr();
+  monthInput.value = month;
+  const person = document.getElementById('recibo-person').value;
+  const note = document.getElementById('recibo-note');
+  const content = document.getElementById('recibo-content');
+  const request = ++reciboRequest;
+
+  reciboData = null;
+  content.style.display = 'none';
+  note.style.display = 'block';
+  if (!person) {
+    note.textContent = 'Elegí una persona para ver su recibo.';
+    return;
+  }
+  note.textContent = 'Cargando...';
+
+  let data;
+  try {
+    [data] = await Promise.all([getMonthData(month, true), refreshSchedules()]);
+  } catch (e) {
+    console.error(e);
+    if (request === reciboRequest) note.textContent = 'No se pudieron leer las marcas. Volvé a intentar.';
+    return;
+  }
+  if (request !== reciboRequest) return; // ya se eligió otra cosa
+
+  reciboData = { person, month, days: buildReciboDays(data, month, person) };
+  renderReciboTable(reciboData.days);
+  note.style.display = 'none';
+  content.style.display = 'block';
+}
+
+// Minutos entre una hora real y la prevista: positivo = después, negativo = antes.
+// Tiene en cuenta los turnos que terminan cerca de la medianoche.
+function minutesFrom(expected, real) {
+  return ((toMinutes(real) - toMinutes(expected) + 720 + 1440) % 1440) - 720;
+}
+
+// Calcula llegada tarde, salida antes, hora extra y avisos de cada fila. Usa las
+// mismas reglas que las fórmulas del Excel, para que la vista previa coincida.
+function evaluateReciboDays(days) {
+  const today = todayStr();
+  const { lateTolerance, extraAfter } = currentSchedules();
+  return days.map(r => {
+    const past = r.dateStr < today;
+    const mins = r.in && r.out ? minutesBetween(r.in, r.out) : 0;
+    const late = !!(r.expectedIn && r.in) && minutesFrom(r.expectedIn, r.in) > lateTolerance;
+    const exitDiff = r.expectedOut && r.out ? minutesFrom(r.expectedOut, r.out) : 0;
+    const early = exitDiff < 0;
+    const extra = !r.holiday && exitDiff > extraAfter ? Math.min(exitDiff, mins) : 0;
+    let notice = '';
+    if (!r.in && !r.out) {
+      if (r.scheduled && past && !r.holiday) notice = 'NO FICHÓ';
+    } else if (!r.in || !r.out) {
+      if (past) notice = r.in ? 'SIN SALIDA' : 'SIN ENTRADA';
+    } else if (r.dayOff) {
+      notice = 'TRABAJÓ EN FRANCO';
+    }
+    return { ...r, mins, late, early, extra, notice };
+  });
+}
+
+function renderReciboTable(days) {
+  const rows = evaluateReciboDays(days);
+  let total = 0, extra = 0, holiday = 0, lateCount = 0, earlyCount = 0;
+  let html = '<thead><tr><th>Fecha</th><th>Día</th><th>Entrada</th><th>Salida</th><th>Horas</th><th>Comentario</th></tr></thead><tbody>';
+  rows.forEach(r => {
+    total += r.mins;
+    extra += r.extra;
+    if (r.holiday) holiday += r.mins;
+    if (r.late) lateCount++;
+    if (r.early) earlyCount++;
+    const notices = [
+      r.holiday ? 'FERIADO' : '',
+      r.late ? `Llegó tarde ${formatLate(minutesFrom(r.expectedIn, r.in))}` : '',
+      r.early ? `Se fue antes ${formatLate(-minutesFrom(r.expectedOut, r.out))}` : '',
+      r.extra ? `Extra ${formatHM(r.extra)}` : '',
+      r.notice,
+    ].filter(Boolean);
+    const cls = r.late || r.early || r.notice.startsWith('NO') || r.notice.startsWith('SIN') ? 'absent'
+      : r.holiday ? 'holiday' : r.extra ? 'extra' : '';
+    html += `<tr class="${cls}">
+      <td>${pad2(r.day)}/${pad2(r.month)}</td>
+      <td>${WEEKDAYS[r.weekday]}</td>
+      <td class="num">${r.in || ''}</td>
+      <td class="num">${r.out || (r.in ? '—' : '')}</td>
+      <td class="num">${r.in && r.out ? formatHM(r.mins - r.extra) : ''}</td>
+      <td><b>${notices.join('<br>')}</b></td>
+    </tr>`;
+  });
+  [['Horas normales', formatHM(total - extra - holiday)], ['Horas extra (x1,5)', formatHM(extra)],
+   ['Horas feriado (x2)', formatHM(holiday)], ['Total del mes', formatHM(total)],
+   ['Llegadas tarde', lateCount], ['Salidas antes de hora', earlyCount]].forEach(([label, value]) => {
+    html += `<tr class="totals-row"><td colspan="4"><b>${label}</b></td>
+      <td class="num" colspan="2"><b>${value}</b></td></tr>`;
+  });
+  html += '</tbody>';
+  document.getElementById('recibo-table').innerHTML = html;
+}
+
+let excelJsLoadPromise = null;
+function ensureExcelJSLoaded() {
+  if (typeof ExcelJS !== 'undefined') return Promise.resolve();
+  if (excelJsLoadPromise) return excelJsLoadPromise;
+  excelJsLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    const fail = (msg) => { excelJsLoadPromise = null; script.remove(); reject(new Error(msg)); };
+    const timer = setTimeout(() => fail('timeout'), 15000);
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    script.onload = () => { clearTimeout(timer); resolve(); };
+    script.onerror = () => { clearTimeout(timer); fail('load failed'); };
+    document.head.appendChild(script);
+  });
+  return excelJsLoadPromise;
+}
+
+// "HH:MM" -> fracción de día, que es como Excel guarda las horas
+function excelTime(str) {
+  if (!str) return null;
+  const [h, m] = str.split(':').map(Number);
+  return (h * 60 + m) / 1440;
+}
+
+const LATE_NOTICE = 'ESTÁS LLEGANDO TARDE';
+const CONTROL_SHEET = 'Solo para mí';
+
+const XL_BORDER_LINE = { style: 'thin', color: { argb: 'FFBBBBBB' } };
+const XL_BORDER = { top: XL_BORDER_LINE, left: XL_BORDER_LINE, bottom: XL_BORDER_LINE, right: XL_BORDER_LINE };
+const xlFill = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+
+// Las horas van como número (9,5 = 9 horas y media) para poder escribirlas a mano.
+const toHours = mins => Math.round((mins / 60) * 100) / 100;
+
+// El horario previsto va escrito dentro de las fórmulas (no ocupa columnas).
+// Minutos respecto de lo previsto; el MOD resuelve los turnos cerca de la medianoche.
+function diffFormula(cell, expected) {
+  const [h, m] = expected.split(':').map(Number);
+  return `ROUND((MOD(${cell}-TIME(${h},${m},0)+0.5,1)-0.5)*1440,0)`;
+}
+
+// Agrega la hoja con el recibo de una persona (lo que ve el empleado)
+function addReciboSheet(wb, { person, month, days }) {
+  const ws = wb.addWorksheet(person, {
+    pageSetup: {
+      paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1,
+      horizontalCentered: true,
+      margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+    },
+  });
+  ws.columns = [12, 12, 11, 11, 9, 10, 9, 9, 9, 9, 36].map(width => ({ width }));
+
+  const YELLOW = 'FFFFF2A8';
+  const MONEY = '"$" #,##0.00';
+  const HOURS = '0.00';
+
+  const HEAD = 14;
+  const FIRST = HEAD + 1;
+  const LAST = FIRST + days.length - 1;
+  const range = col => `${col}${FIRST}:${col}${LAST}`;
+
+  const { lateTolerance } = currentSchedules();
+  const rows = evaluateReciboDays(days);
+  const sum = fn => Math.round(rows.reduce((total, r) => total + fn(r), 0) * 100) / 100;
+  const extraHours = sum(r => toHours(r.extra));
+  const holidayHours = sum(r => (r.holiday ? toHours(r.mins) : 0));
+  const plainHours = sum(r => (r.holiday ? 0 : toHours(r.mins - r.extra)));
+
+  ws.mergeCells('A1:K1');
+  ws.getCell('A1').value = 'RECIBO DE SUELDO';
+  ws.getCell('A1').font = { bold: true, size: 16 };
+  ws.getCell('A1').alignment = { horizontal: 'center' };
+  const [year] = month.split('-');
+  ws.getCell('A2').value = 'Empleado:';
+  ws.getCell('C2').value = person;
+  ws.getCell('A3').value = 'Período:';
+  ws.getCell('C3').value = `${monthNameEs(month)} ${year}`;
+  ['C2', 'C3'].forEach(a => ws.getCell(a).font = { bold: true });
+
+  // escribe una celda combinada con borde
+  const box = (address, value, extraStyle = {}) => {
+    const [from, to] = address.split(':');
+    if (to) ws.mergeCells(address);
+    const c = ws.getCell(from);
+    c.value = value;
+    c.border = XL_BORDER;
+    Object.assign(c, extraStyle);
+    return c;
+  };
+  const bold = { font: { bold: true } };
+  const hours = { numFmt: HOURS, alignment: { horizontal: 'center' } };
+
+  box('A5:B5', 'Valor hora:', bold);
+  box('C5:D5', null, { fill: xlFill(YELLOW), numFmt: MONEY });
+  ws.getCell('E5').value = '← escribí acá el valor hora';
+  ws.getCell('E5').font = { italic: true, color: { argb: 'FF888888' } };
+
+  const header = { font: { bold: true }, fill: xlFill('FFD9F2E8'), alignment: { horizontal: 'center' } };
+  box('A7:B7', 'Concepto', header);
+  box('C7:D7', 'Horas', header);
+  box('E7:G7', 'Importe', header);
+
+  [
+    [8, 'Horas normales (x1)', `MAX(0,SUM(${range('F')})-C10)`, plainHours, 1],
+    [9, 'Horas extra (x1,5)', `SUM(${range('I')})`, extraHours, 1.5],
+    [10, 'Horas feriado (x2)', `SUMIF(${range('G')},"SI",${range('F')})`, holidayHours, 2],
+  ].forEach(([row, label, formula, result, factor]) => {
+    box(`A${row}:B${row}`, label);
+    box(`C${row}:D${row}`, { formula, result }, hours);
+    box(`E${row}:G${row}`,
+      { formula: `IF(ISNUMBER($C$5),ROUND(C${row}*$C$5*${factor},2),"")`, result: '' },
+      { numFmt: MONEY });
+  });
+  box('A11:B11', 'TOTAL A PAGAR', bold);
+  box('C11:D11', { formula: 'SUM(C8:C10)', result: plainHours + extraHours + holidayHours },
+    { ...hours, ...bold });
+  box('E11:G11', { formula: 'IF(ISNUMBER($C$5),SUM(E8:E10),"")', result: '' },
+    { numFmt: MONEY, font: { bold: true, size: 13 } });
+  box('A12:B12', 'Días con falta:', bold);
+  box('C12:D12', { formula: `COUNTIF(${range('J')},"SI")`, result: 0 },
+    { alignment: { horizontal: 'center' }, font: { bold: true } });
+
+  const headers = ['Fecha', 'Día', 'Hora de entrada', 'Hora de salida', 'Horas (h:mm)',
+    'Horas (decimal)', 'Feriado', 'Extra', 'Horas extra', 'Falta', 'Comentario'];
+  headers.forEach((h, i) => {
+    const c = ws.getCell(HEAD, i + 1);
+    c.value = h;
+    c.font = { bold: true };
+    c.fill = xlFill('FFD9F2E8');
+    c.border = XL_BORDER;
+    c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  });
+  ws.getRow(HEAD).height = 36;
+
+  const yesNo = { type: 'list', allowBlank: true, formulae: ['"SI,NO"'] };
+
+  rows.forEach((r, i) => {
+    const n = FIRST + i;
+    const row = ws.getRow(n);
+    row.getCell(1).value = new Date(Date.UTC(r.year, r.month - 1, r.day));
+    row.getCell(1).numFmt = 'dd/mm/yyyy';
+    row.getCell(2).value = WEEKDAYS[r.weekday];
+    row.getCell(3).value = excelTime(r.in);
+    row.getCell(4).value = excelTime(r.out);
+
+    const worked = `ROUND(MOD(D${n}-C${n},1)*1440,0)`;
+    // la misma cantidad en formato reloj; se calcula desde la columna decimal
+    row.getCell(5).value = {
+      formula: `IF(ISNUMBER(F${n}),ROUND(F${n}*60,0)/1440,"")`,
+      result: r.in && r.out ? (r.mins - r.extra) / 1440 : '',
+    };
+    // las horas no incluyen las extra. Si falta una marca, se puede escribir el número a mano.
+    row.getCell(6).value = {
+      formula: `IF(OR(C${n}="",D${n}=""),"",MAX(0,ROUND(${worked}/60-N(I${n}),2)))`,
+      result: r.in && r.out ? toHours(r.mins - r.extra) : '',
+    };
+    row.getCell(7).value = r.holiday ? 'SI' : null;
+
+    // SI cuando se detecta hora extra; vacío significa que se paga como hora normal
+    row.getCell(8).value = r.extra ? 'SI' : null;
+    row.getCell(8).dataValidation = { type: 'list', allowBlank: true, formulae: ['"SI"'] };
+    // con horario: lo que se quedó después de la salida. Sin horario ese día: todo el turno.
+    let extraValue = `ROUND(${worked}/60,2)`;
+    if (r.expectedOut) {
+      const diff = diffFormula(`D${n}`, r.expectedOut);
+      extraValue = `IF(${diff}>0,ROUND(MIN(${diff},${worked})/60,2),"")`;
+    }
+    row.getCell(9).value = {
+      formula: `IF(OR(C${n}="",D${n}="",G${n}="SI",H${n}<>"SI"),"",${extraValue})`,
+      result: r.extra ? toHours(r.extra) : '',
+    };
+
+    // falta: la elige el empleador
+    row.getCell(10).dataValidation = yesNo;
+
+    const noPunch = r.scheduled
+      ? `IF(AND(A${n}<TODAY(),G${n}<>"SI"),"NO FICHÓ","")` : '""';
+    const dayOff = r.dayOff ? `IF(AND(C${n}<>"",D${n}<>""),"TRABAJÓ EN FRANCO","")` : '""';
+    // si faltan marcas pero ya se cargaron las horas a mano, no hay nada que avisar
+    const other = `IF(AND(OR(C${n}="",D${n}=""),N(F${n})>0),"",IF(AND(C${n}="",D${n}=""),${noPunch},`
+      + `IF(OR(C${n}="",D${n}=""),IF(A${n}<TODAY(),IF(C${n}="","SIN ENTRADA","SIN SALIDA"),""),${dayOff})))`;
+    // el aviso de llegada tarde se suma a cualquier otro aviso del día
+    const withLate = r.expectedIn
+      ? `IF(C${n}="",${other},IF(${diffFormula(`C${n}`, r.expectedIn)}>${lateTolerance},`
+        + `"${LATE_NOTICE}"&IF(${other}="",""," · ")&${other},${other}))`
+      : other;
+    row.getCell(11).value = {
+      formula: `IF(J${n}="SI","",${withLate})`,
+      result: [r.late ? LATE_NOTICE : '', r.notice].filter(Boolean).join(' · '),
+    };
+
+    [3, 4].forEach(col => row.getCell(col).numFmt = 'hh:mm');
+    row.getCell(5).numFmt = '[h]:mm';
+    [6, 9].forEach(col => row.getCell(col).numFmt = HOURS);
+
+    const weekend = r.weekday === 0 || r.weekday === 6;
+    for (let col = 1; col <= headers.length; col++) {
+      const c = row.getCell(col);
+      c.border = XL_BORDER;
+      c.alignment = { horizontal: col === 2 ? 'left' : 'center' };
+      if (weekend) c.fill = xlFill('FFF4F1EC');
+    }
+  });
+
+  // Última fila: totales de cada columna (los días de turno partido cuentan una vez)
+  const TOTAL = LAST + 1;
+  const countDays = test => new Set(rows.filter(test).map(r => r.dateStr)).size;
+  const lateDays = countDays(r => r.late);
+  ws.mergeCells(`A${TOTAL}:D${TOTAL}`);
+  [
+    ['A', 'TOTALES'],
+    ['E', {
+      formula: `SUM(${range('E')})`,
+      result: rows.reduce((total, r) => total + r.mins - r.extra, 0) / 1440,
+    }, '[h]:mm'],
+    ['F', { formula: `SUM(${range('F')})`, result: plainHours + holidayHours }, HOURS],
+    ['G', {
+      formula: `ROUND(SUMPRODUCT((${range('G')}="SI")/COUNTIF(${range('A')},${range('A')})),0)`,
+      result: countDays(r => r.holiday),
+    }],
+    ['H', { formula: `COUNTIF(${range('H')},"SI")`, result: rows.filter(r => r.extra).length }],
+    ['I', { formula: `SUM(${range('I')})`, result: extraHours }, HOURS],
+    ['J', { formula: `COUNTIF(${range('J')},"SI")`, result: 0 }],
+    ['K', {
+      formula: `"Llegadas tarde: "&COUNTIF(${range('K')},"*TARDE*")`,
+      result: `Llegadas tarde: ${lateDays}`,
+    }],
+  ].forEach(([col, value, numFmt]) => {
+    const c = ws.getCell(`${col}${TOTAL}`);
+    c.value = value;
+    if (numFmt) c.numFmt = numFmt;
+  });
+  for (let col = 1; col <= headers.length; col++) {
+    const c = ws.getCell(TOTAL, col);
+    c.font = { bold: true };
+    c.fill = xlFill('FFD9F2E8');
+    c.border = { ...XL_BORDER, top: { style: 'medium' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+  }
+  ws.getRow(TOTAL).height = 20;
+
+  // Colores que se actualizan solos si se corrige algo a mano
+  let priority = 0;
+  const paint = (ref, formula, bg, color) => ws.addConditionalFormatting({
+    ref,
+    rules: [{
+      type: 'expression', priority: ++priority, formulae: [formula],
+      style: {
+        fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: bg } },
+        font: { bold: true, color: { argb: color } },
+      },
+    }],
+  });
+  const all = `A${FIRST}:K${LAST}`;
+  const RED = ['FFFFC7CE', 'FF9C0006'];
+  const AMBER = [YELLOW, 'FF7A5C00'];
+  const ORANGE = ['FFFFD8A8', 'FF8A4B00'];
+  paint(all, `$J${FIRST}="SI"`, ...RED);                              // falta: toda la fila
+  paint(range('C'), `ISNUMBER(SEARCH("SIN ENTRADA",$K${FIRST}))`, ...AMBER);
+  paint(range('D'), `ISNUMBER(SEARCH("SIN SALIDA",$K${FIRST}))`, ...AMBER);
+  paint(range('K'), `OR(ISNUMBER(SEARCH("NO FICHÓ",$K${FIRST})),ISNUMBER(SEARCH("SIN ",$K${FIRST})))`, ...AMBER);
+  paint(range('K'), `ISNUMBER(SEARCH("TARDE",$K${FIRST}))`, ...RED);  // llegó tarde
+  paint(all, `$G${FIRST}="SI"`, 'FFCFE2FF', 'FF0B3D91');              // feriado: azul
+  paint(`H${FIRST}:I${LAST}`, `N($I${FIRST})>0`, ...ORANGE);          // hora extra
+
+  const sign = LAST + 4;
+  ws.mergeCells(`A${sign}:C${sign}`);
+  ws.mergeCells(`H${sign}:K${sign}`);
+  [['A', 'Firma del empleado'], ['H', 'Firma del empleador']].forEach(([col, label]) => {
+    const c = ws.getCell(`${col}${sign}`);
+    c.value = label;
+    c.alignment = { horizontal: 'center' };
+    c.border = { top: { style: 'thin' } };
+  });
+
+  return { person, rows, first: FIRST };
+}
+
+// Hoja con los minutos de atraso, solo para el empleador.
+// Los recibos son lo que ve cada empleado y no muestran minutos.
+function addControlSheet(wb, receipts) {
+  const own = wb.addWorksheet(CONTROL_SHEET, {
+    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  own.columns = [14, 12, 11, 11, 14, 14].map(width => ({ width }));
+  own.mergeCells('A1:F1');
+  own.getCell('A1').value = 'CONTROL INTERNO · no enviar';
+  own.getCell('A1').font = { bold: true, size: 14 };
+
+  const { lateTolerance } = currentSchedules();
+  const lateOf = r => (r.late ? minutesFrom(r.expectedIn, r.in) : 0);
+  const earlyOf = r => (r.early ? -minutesFrom(r.expectedOut, r.out) : 0);
+  const headerRow = (n, labels) => {
+    labels.forEach(([col, label]) => {
+      const c = own.getCell(n, col);
+      c.value = label;
+      c.font = { bold: true };
+      c.fill = xlFill('FFD9F2E8');
+      c.border = XL_BORDER;
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    });
+  };
+
+  // arriba, el total del mes de cada persona; abajo, el detalle día por día
+  const SUMMARY = 3;
+  headerRow(SUMMARY, [[1, 'Empleado'], [5, 'Min. tarde en el mes'], [6, 'Min. se fue antes']]);
+  own.mergeCells(`A${SUMMARY}:D${SUMMARY}`);
+  own.getRow(SUMMARY).height = 30;
+  let next = SUMMARY + receipts.length + 2;
+
+  receipts.forEach(({ person, rows, first }, index) => {
+    const title = next;
+    const head = title + 1;
+    const start = head + 1;
+    const end = start + rows.length - 1;
+    next = end + 2;
+
+    const summary = SUMMARY + 1 + index;
+    own.mergeCells(`A${summary}:D${summary}`);
+    own.getCell(`A${summary}`).value = person;
+    own.getCell(`A${summary}`).border = XL_BORDER;
+    [['E', lateOf], ['F', earlyOf]].forEach(([col, fn]) => {
+      const c = own.getCell(`${col}${summary}`);
+      c.value = {
+        formula: `SUM(${col}${start}:${col}${end})`,
+        result: rows.reduce((total, r) => total + fn(r), 0),
+      };
+      c.font = { bold: true };
+      c.border = XL_BORDER;
+      c.alignment = { horizontal: 'center' };
+    });
+
+    own.getCell(`A${title}`).value = person;
+    own.getCell(`A${title}`).font = { bold: true, size: 13 };
+    headerRow(head, ['Fecha', 'Día', 'Hora de entrada', 'Hora de salida', 'Min. tarde', 'Min. se fue antes']
+      .map((label, i) => [i + 1, label]));
+    own.getRow(head).height = 30;
+
+    // se toma todo del recibo, así las correcciones a mano también se reflejan acá
+    const sheet = `'${person}'!`;
+    rows.forEach((r, i) => {
+      const n = first + i;
+      const row = own.getRow(start + i);
+      [
+        ['A', new Date(Date.UTC(r.year, r.month - 1, r.day)), 'dd/mm/yyyy'],
+        ['B', WEEKDAYS[r.weekday]],
+        ['C', r.in ? excelTime(r.in) : '', 'hh:mm'],
+        ['D', r.out ? excelTime(r.out) : '', 'hh:mm'],
+      ].forEach(([col, result, numFmt], c) => {
+        const cell = row.getCell(c + 1);
+        cell.value = { formula: `IF(${sheet}${col}${n}="","",${sheet}${col}${n})`, result };
+        if (numFmt) cell.numFmt = numFmt;
+      });
+      if (r.expectedIn) {
+        const diff = diffFormula(`${sheet}C${n}`, r.expectedIn);
+        row.getCell(5).value = {
+          formula: `IF(${sheet}C${n}="","",IF(${diff}>${lateTolerance},${diff},""))`,
+          result: lateOf(r) || '',
+        };
+      }
+      if (r.expectedOut) {
+        const diff = diffFormula(`${sheet}D${n}`, r.expectedOut);
+        row.getCell(6).value = {
+          formula: `IF(${sheet}D${n}="","",IF(${diff}<0,-${diff},""))`,
+          result: earlyOf(r) || '',
+        };
+      }
+      for (let col = 1; col <= 6; col++) {
+        row.getCell(col).border = XL_BORDER;
+        row.getCell(col).alignment = { horizontal: col === 2 ? 'left' : 'center' };
+      }
+    });
+  });
+}
+
+// Un libro con una pestaña de recibo por persona y al final el control interno
+function buildRecibosWorkbook(list) {
+  const wb = new ExcelJS.Workbook();
+  wb.calcProperties.fullCalcOnLoad = true;
+  addControlSheet(wb, list.map(item => addReciboSheet(wb, item)));
+  return wb;
+}
+function buildReciboWorkbook(item) {
+  return buildRecibosWorkbook([item]);
+}
+
+async function downloadWorkbook(list, filename) {
+  await ensureExcelJSLoaded();
+  const buffer = await buildRecibosWorkbook(list).xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+// Pregunta antes de descargar si quedaron salidas sin marcar
+function confirmMissingExits(list) {
+  const today = todayStr();
+  const missing = list.reduce((total, item) =>
+    total + item.days.filter(r => r.in && !r.out && r.dateStr !== today).length, 0);
+  return missing === 0 || confirm(
+    `Hay ${missing} marca(s) sin salida. Van a salir en amarillo para que las completes en el Excel. ¿Descargar?`
+  );
+}
+
+async function runDownload(buttonId, task) {
+  const btn = document.getElementById(buttonId);
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Generando...';
+  try {
+    await task();
+  } catch (e) {
+    console.error('Error al generar el recibo:', e);
+    alert('No se pudo generar el Excel (¿falló la conexión?). Probá de nuevo.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+async function exportRecibo() {
+  if (!reciboData) return;
+  const current = reciboData;
+  if (!confirmMissingExits([current])) return;
+  await runDownload('recibo-btn', () =>
+    downloadWorkbook([current], `recibo_heladeria_${current.person}_${current.month}.xlsx`));
+}
+
+async function exportAllRecibos() {
+  const month = document.getElementById('recibo-month').value || currentMonthStr();
+  await runDownload('recibo-all-btn', async () => {
+    const [data] = await Promise.all([getMonthData(month, true), refreshSchedules()]);
+    const list = PEOPLE.map(person => ({ person, month, days: buildReciboDays(data, month, person) }));
+    if (!confirmMissingExits(list)) return;
+    await downloadWorkbook(list, `recibos_heladeria_${month}.xlsx`);
+  });
+}
+
 // init
 (function init() {
   try {
@@ -981,12 +1964,18 @@ async function exportExcel() {
     document.getElementById('month-input').value = currentMonthStr();
     document.getElementById('person-filter').innerHTML =
       '<option value="">Todos</option>' + PEOPLE.map(p => `<option value="${p}">${p}</option>`).join('');
+    document.getElementById('recibo-month').value = currentMonthStr();
+    document.getElementById('recibo-person').innerHTML =
+      '<option value="">Elegí una persona</option>' + PEOPLE.map(p => `<option value="${p}">${p}</option>`).join('');
     applyTheme();
     tickClock();
     setInterval(tickClock, 1000);
     renderPeopleGrid();
     renderTodayLog();
     retryPendingQueue();
+    initHorarios();
+    refreshSchedules().then(() => { renderPeopleGrid(); renderTodayLog(); });
+    setInterval(refreshSchedules, 5 * 60000);
     setInterval(() => { applyTheme(); renderPeopleGrid(); }, 20000);
   } catch (e) {
     console.error('Error al iniciar la app:', e);
