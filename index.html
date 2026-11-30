@@ -1597,7 +1597,7 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
       margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
     },
   });
-  ws.columns = [12, 12, 11, 11, 10, 9, 9, 9, 9, 30].map(width => ({ width }));
+  ws.columns = [12, 12, 11, 11, 9, 9, 8, 9, 8, 15, 27].map(width => ({ width }));
   ws.views = [{ showGridLines: false }];
 
   const YELLOW = 'FFFFF2A8';
@@ -1642,13 +1642,13 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   const [year] = month.split('-');
   const monthName = monthNameEs(month);
   const period = `${monthName[0].toUpperCase()}${monthName.slice(1)} ${year}`;
-  box('A1:J1', 'RECIBO DE SUELDO', darkBox(20));
-  box('A2:J2', `${business}  ·  ${period}`, darkBox(12));
+  box('A1:K1', 'RECIBO DE SUELDO', darkBox(20));
+  box('A2:K2', `${business}  ·  ${period}`, darkBox(12));
 
   box('A4:B4', 'Empleado', label);
   box('C4:E4', person, { font: { bold: true, size: 13 } });
   box('F4:G4', 'Período', label);
-  box('H4:J4', period, { font: { bold: true } });
+  box('H4:K4', period, { font: { bold: true } });
   box('A5:B5', 'Valor hora', label);
   // se busca en la hoja "Valor hora"; queda vacío mientras no se complete
   box('C5:E5', {
@@ -1657,13 +1657,13 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   }, { numFmt: MONEY, font: { bold: true } });
   box('F5:G5', 'Fecha de emisión', label);
   const [ty, tm, td] = todayStr().split('-').map(Number);
-  box('H5:J5', new Date(Date.UTC(ty, tm - 1, td)), { numFmt: 'dd/mm/yyyy', font: { bold: true } });
+  box('H5:K5', new Date(Date.UTC(ty, tm - 1, td)), { numFmt: 'dd/mm/yyyy', font: { bold: true } });
 
   // ----- Liquidación -----
   box('A7:D7', 'Concepto', darkBox(11, { vertical: 'middle', horizontal: 'left', indent: 1 }));
   box('E7:F7', 'Horas', darkBox(11));
   box('G7:H7', 'Valor unitario', darkBox(11));
-  box('I7:J7', 'Importe', darkBox(11, right));
+  box('I7:K7', 'Importe', darkBox(11, right));
 
   const money = { numFmt: MONEY, alignment: right };
   const hours = { numFmt: HOURS, alignment: center };
@@ -1676,8 +1676,8 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
     box(`E${row}:F${row}`, { formula, result }, hours);
     box(`G${row}:H${row}`, { formula: `IF(ISNUMBER($C$5),$C$5*${factor},"")`, result: '' },
       { numFmt: MONEY, alignment: center });
-    box(`I${row}:J${row}`,
-      { formula: `IF(ISNUMBER($C$5),ROUND(E${row}*$C$5*${factor},2),"")`, result: '' }, money);
+    box(`I${row}:K${row}`,
+      { formula: `IF(ISNUMBER($C$5),E${row}*$C$5*${factor},"")`, result: '' }, money);
   });
 
   const total = { fill: xlFill(soft), font: { bold: true, size: 12 } };
@@ -1685,21 +1685,21 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   box('E11:F11', { formula: 'SUM(E8:E10)', result: plainHours + extraHours + holidayHours },
     { ...total, ...hours });
   box('G11:H11', null, total);
-  box('I11:J11', { formula: 'IF(ISNUMBER($C$5),SUM(I8:I10),"")', result: '' }, { ...total, ...money });
+  box('I11:K11', { formula: 'IF(ISNUMBER($C$5),SUM(I8:I10),"")', result: '' }, { ...total, ...money });
   // lo que ya se le transfirió se completa a mano
   [12, 13, 14].forEach((row, i) => {
     box(`A${row}:H${row}`, `Adelanto ${i + 1}`);
-    box(`I${row}:J${row}`, null, { fill: xlFill('FFFFF9DB'), ...money });
+    box(`I${row}:K${row}`, null, { fill: xlFill('FFFFF9DB'), ...money });
   });
   box('A15:H15', 'A TRANSFERIR', darkBox(15, { vertical: 'middle', horizontal: 'left', indent: 1 }));
-  box('I15:J15', { formula: 'IF(ISNUMBER(I11),I11-SUM(I12:I14),"")', result: '' },
+  box('I15:K15', { formula: 'IF(ISNUMBER(I11),I11-SUM(I12:I14),"")', result: '' },
     { numFmt: MONEY, ...darkBox(15, right) });
   box('A16:D16', 'Días con falta', label);
   box('E16:F16', { formula: `COUNTIF(${range('I')},"SI")`, result: 0 },
     { alignment: center, font: { bold: true } });
 
   // ----- Detalle -----
-  box('A17:J17', 'DETALLE DE ASISTENCIA', {
+  box('A17:K17', 'DETALLE DE ASISTENCIA', {
     font: { bold: true, size: 12, color: { argb: dark } },
     alignment: { vertical: 'bottom', horizontal: 'left' },
     border: { bottom: { style: 'medium', color: { argb: dark } } },
@@ -1709,9 +1709,9 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
     .forEach(([n, height]) => { ws.getRow(n).height = height; });
 
   const headers = ['Fecha', 'Día', 'Hora de entrada', 'Hora de salida', 'Horas',
-    'Feriado', 'Extra', 'Horas extra', 'Falta', 'Comentario'];
+    'Feriado', 'Extra', 'Horas extra', 'Falta', 'Importe del día', 'Comentario'];
   headers.forEach((h, i) => {
-    box(`${'ABCDEFGHIJ'[i]}${HEAD}`, h,
+    box(`${'ABCDEFGHIJK'[i]}${HEAD}`, h,
       { ...darkBox(10), alignment: { ...center, wrapText: true } });
   });
   ws.getRow(HEAD).height = 32;
@@ -1756,13 +1756,22 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
     const late = r.expectedIn
       ? `IF(C${n}="","",IF(${diffFormula(`C${n}`, r.expectedIn)}>${lateTolerance},"${LATE_NOTICE}",""))`
       : '""';
-    row.getCell(10).value = {
+    row.getCell(11).value = {
       formula: `IF(I${n}="SI","${ABSENT_NOTICE}",${late})`,
       result: r.late ? LATE_NOTICE : '',
     };
 
+    // plata del día: horas (x2 si es feriado) más horas extra (x1,5).
+    // Sin redondear, para que la suma de los días sea igual al total a pagar.
+    row.getCell(10).value = {
+      formula: `IF(OR(NOT(ISNUMBER($C$5)),AND(E${n}="",H${n}="")),"",`
+        + `N(E${n})*$C$5*IF(F${n}="SI",2,1)+N(H${n})*$C$5*1.5)`,
+      result: '',
+    };
+
     [3, 4].forEach(col => row.getCell(col).numFmt = 'hh:mm');
     [5, 8].forEach(col => row.getCell(col).numFmt = HOURS);
+    row.getCell(10).numFmt = MONEY;
 
     const weekend = r.weekday === 0 || r.weekday === 6;
     for (let col = 1; col <= headers.length; col++) {
@@ -1787,8 +1796,9 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
     ['G', { formula: `COUNTIF(${range('G')},"SI")`, result: rows.filter(r => r.extra).length }],
     ['H', { formula: `SUM(${range('H')})`, result: extraHours }, HOURS],
     ['I', { formula: `COUNTIF(${range('I')},"SI")`, result: 0 }],
-    ['J', {
-      formula: `"Llegadas tarde: "&COUNTIF(${range('J')},"*TARDE*")`,
+    ['J', { formula: `IF(ISNUMBER($C$5),SUM(${range('J')}),"")`, result: '' }, MONEY],
+    ['K', {
+      formula: `"Llegadas tarde: "&COUNTIF(${range('K')},"*TARDE*")`,
       result: `Llegadas tarde: ${countDays(r => r.late)}`,
     }],
   ].forEach(([col, value, numFmt]) => {
@@ -1817,16 +1827,16 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
       },
     }],
   });
-  const all = `A${FIRST}:J${LAST}`;
+  const all = `A${FIRST}:K${LAST}`;
   const RED = ['FFFFC7CE', 'FF9C0006'];
   const AMBER = [YELLOW, 'FF7A5C00'];
   const ORANGE = ['FFFFD8A8', 'FF8A4B00'];
   // lo que se escribe en Comentario manda sobre los demás colores
-  paint(range('J'), `TRIM($J${FIRST})="OK"`, 'FFC6EFCE', 'FF006100');
-  paint(range('J'), `ISNUMBER(SEARCH("ERROR FICHADA",$J${FIRST}))`, ...AMBER);
+  paint(range('K'), `TRIM($K${FIRST})="OK"`, 'FFC6EFCE', 'FF006100');
+  paint(range('K'), `ISNUMBER(SEARCH("ERROR FICHADA",$K${FIRST}))`, ...AMBER);
 
   // Posible error de fichada: se pinta la hora de salida. Con OK en Comentario se quita.
-  const reviewed = n => `TRIM($J${n})<>"OK"`;
+  const reviewed = n => `TRIM($K${n})<>"OK"`;
   // duró menos de 1 hora o más de 12
   const minutes = n => `ROUND(MOD($D${n}-$C${n},1)*1440,0)`;
   paint(range('D'), `AND($C${FIRST}<>"",$D${FIRST}<>"",${reviewed(FIRST)},`
@@ -1845,7 +1855,7 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   [['C', 'D'], ['D', 'C']].forEach(([empty, other]) => paint(range(empty),
     `AND($${empty}${FIRST}="",$${other}${FIRST}<>"",$A${FIRST}<TODAY(),$E${FIRST}="",$I${FIRST}<>"SI",${reviewed(FIRST)})`,
     ...AMBER));
-  paint(range('J'), `ISNUMBER(SEARCH("TARDE",$J${FIRST}))`, ...RED);  // llegó tarde
+  paint(range('K'), `ISNUMBER(SEARCH("TARDE",$K${FIRST}))`, ...RED);  // llegó tarde
   paint(all, `$F${FIRST}="SI"`, 'FFCFE2FF', 'FF0B3D91');              // feriado: azul
   paint(`G${FIRST}:H${LAST}`, `N($H${FIRST})>0`, ...ORANGE);          // hora extra
   // le tocaba trabajar y no hay marcas: la celda Falta queda en amarillo para decidir
@@ -1858,7 +1868,7 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
 
   const sign = LAST + 5;
   ws.mergeCells(`A${sign}:C${sign}`);
-  ws.mergeCells(`G${sign}:J${sign}`);
+  ws.mergeCells(`G${sign}:K${sign}`);
   [['A', 'Firma del empleado'], ['G', 'Firma del empleador']].forEach(([col, label]) => {
     const c = ws.getCell(`${col}${sign}`);
     c.value = label;
