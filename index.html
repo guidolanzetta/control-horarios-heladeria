@@ -1604,7 +1604,7 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   const MONEY = '"$" #,##0.00';
   const HOURS = '0.00';
 
-  const HEAD = 18;
+  const HEAD = 14;
   const FIRST = HEAD + 1;
   const LAST = FIRST + days.length - 1;
   const range = col => `${col}${FIRST}:${col}${LAST}`;
@@ -1659,53 +1659,29 @@ function addReciboSheet(wb, { person, month, days }, rateRange) {
   const [ty, tm, td] = todayStr().split('-').map(Number);
   box('H5:K5', new Date(Date.UTC(ty, tm - 1, td)), { numFmt: 'dd/mm/yyyy', font: { bold: true } });
 
-  // ----- Liquidación -----
-  box('A7:D7', 'Concepto', darkBox(11, { vertical: 'middle', horizontal: 'left', indent: 1 }));
-  box('E7:F7', 'Horas', darkBox(11));
-  box('G7:H7', 'Valor unitario', darkBox(11));
-  box('I7:K7', 'Importe', darkBox(11, right));
-
+  // ----- Adelantos y saldo -----
   const money = { numFmt: MONEY, alignment: right };
-  const hours = { numFmt: HOURS, alignment: center };
-  [
-    [8, 'Horas normales (x1)', `MAX(0,SUM(${range('E')})-E10)`, plainHours, 1],
-    [9, 'Horas extra (x1,5)', `SUM(${range('H')})`, extraHours, 1.5],
-    [10, 'Horas feriado (x2)', `SUMIF(${range('F')},"SI",${range('E')})`, holidayHours, 2],
-  ].forEach(([row, concept, formula, result, factor]) => {
-    box(`A${row}:D${row}`, concept);
-    box(`E${row}:F${row}`, { formula, result }, hours);
-    box(`G${row}:H${row}`, { formula: `IF(ISNUMBER($C$5),$C$5*${factor},"")`, result: '' },
-      { numFmt: MONEY, alignment: center });
-    box(`I${row}:K${row}`,
-      { formula: `IF(ISNUMBER($C$5),E${row}*$C$5*${factor},"")`, result: '' }, money);
-  });
-
-  const total = { fill: xlFill(soft), font: { bold: true, size: 12 } };
-  box('A11:D11', 'TOTAL A PAGAR', total);
-  box('E11:F11', { formula: 'SUM(E8:E10)', result: plainHours + extraHours + holidayHours },
-    { ...total, ...hours });
-  box('G11:H11', null, total);
-  box('I11:K11', { formula: 'IF(ISNUMBER($C$5),SUM(I8:I10),"")', result: '' }, { ...total, ...money });
   // lo que ya se le transfirió se completa a mano
-  [12, 13, 14].forEach((row, i) => {
+  const total = { fill: xlFill(soft), font: { bold: true, size: 13 } };
+  box('A7:H7', 'TOTAL DEL MES', total);
+  // lo que corresponde cobrar es el total de "Importe del día", al pie del detalle
+  box('I7:K7', { formula: `IF(ISNUMBER($C$5),J${LAST + 1},"")`, result: '' }, { ...total, ...money });
+  [8, 9, 10].forEach((row, i) => {
     box(`A${row}:H${row}`, `Adelanto ${i + 1}`);
     box(`I${row}:K${row}`, null, { fill: xlFill('FFFFF9DB'), ...money });
   });
-  box('A15:H15', 'A TRANSFERIR', darkBox(15, { vertical: 'middle', horizontal: 'left', indent: 1 }));
-  box('I15:K15', { formula: 'IF(ISNUMBER(I11),I11-SUM(I12:I14),"")', result: '' },
+  box('A11:H11', 'A TRANSFERIR', darkBox(15, { vertical: 'middle', horizontal: 'left', indent: 1 }));
+  box('I11:K11', { formula: 'IF(ISNUMBER(I7),I7-SUM(I8:I10),"")', result: '' },
     { numFmt: MONEY, ...darkBox(15, right) });
-  box('A16:D16', 'Días con falta', label);
-  box('E16:F16', { formula: `COUNTIF(${range('I')},"SI")`, result: 0 },
-    { alignment: center, font: { bold: true } });
 
   // ----- Detalle -----
-  box('A17:K17', 'DETALLE DE ASISTENCIA', {
+  box('A13:K13', 'DETALLE DE ASISTENCIA', {
     font: { bold: true, size: 12, color: { argb: dark } },
     alignment: { vertical: 'bottom', horizontal: 'left' },
     border: { bottom: { style: 'medium', color: { argb: dark } } },
   });
-  [[1, 34], [2, 22], [3, 8], [4, 20], [5, 20], [6, 8], [7, 18], [8, 18], [9, 18], [10, 18],
-    [11, 20], [12, 18], [13, 18], [14, 18], [15, 28], [16, 18], [17, 26]]
+  [[1, 34], [2, 22], [3, 8], [4, 20], [5, 20], [6, 8], [7, 24], [8, 18], [9, 18], [10, 18],
+    [11, 28], [12, 8], [13, 26]]
     .forEach(([n, height]) => { ws.getRow(n).height = height; });
 
   const headers = ['Fecha', 'Día', 'Hora de entrada', 'Hora de salida', 'Horas',
